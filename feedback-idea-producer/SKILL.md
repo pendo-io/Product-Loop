@@ -116,7 +116,7 @@ Hard stops:
 - Feature tracker: sets `idea_field` on a record only after the user approves, then re-fetches
   the record to confirm the value.
 - A chat channel: posts the digest only when `feedback_idea.standalone_digest` is set, and confirms
-  it by checking the posted message.
+  it by opening the link to the posted message that the tool returns.
 - Its own `config.json`: `last_run` every run, the `idea_index` cache at setup or refresh, and
   focus areas or other values when the user agrees to save them. Re-read the file after each write.
 

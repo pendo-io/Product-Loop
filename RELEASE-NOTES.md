@@ -4,7 +4,7 @@
 
 ### Skills find their tools by what they do, not by name
 
-Eight skills used to name the exact connector tools and arguments to call. When a connector renamed a tool or changed an argument, the skill failed, and an assistant with a differently named connector could not run it at all. These skills now describe each data step as a capability: what is needed and the inputs that matter. The assistant finds the matching tool, reads its current schema and builds the call from that.
+Seven skills used to name the exact connector tools and arguments to call. When a connector renamed a tool or changed an argument, the skill failed, and an assistant with a differently named connector could not run it at all. These skills now describe each data step as a capability: what is needed and the inputs that matter. The assistant finds the matching tool, reads its current schema and builds the call from that. An eighth, `launch-watch`, keeps its exact calls on purpose and gains guidance for when they change.
 
 | Skill | What changed |
 |---|---|
@@ -37,6 +37,9 @@ Eight skills used to name the exact connector tools and arguments to call. When 
 - **`weekly-prio`: a named product area is looked up.** When you name a product area and the connector can list areas, the skill resolves the name there and asks which one you mean if several match.
 - **`weekly-prio`: the competitive section follows the report.** It is added as a section of the dashboard or snapshot, or as an appendix in Markdown, and is skipped with a note when the assistant has no web search.
 - **Weekly updates: search scoping depends on the tool.** A channel or author filter may go in the query text or in a separate filter, and a channel may need its ID.
+- **`weekly-prio` and `pulse`: thresholds count real feedback.** The "fewer than 10 items" check in `weekly-prio` and the 5-item check in `pulse` apply to what remains after empty items are set aside.
+- **`funnel-dropoff-investigator`: the fixed activity-percentile setting is gone.** The skill used to ask the replay tool for the 20th activity percentile. It now asks for lower-engagement sessions in whatever way the tool allows and picks the least active ones itself.
+- **Dates follow the tool.** Where a skill used to assume an end date was exclusive, it now checks the tool's schema and sets the end date to match.
 - **`pulse`: order of frustration sources.** Usage figures come first. A tracked-issues tool is used only when its description says it covers page and feature frustration. In the replay fallback, when the tool can't rank by severity, the skill ranks sessions by their number of frustration events and says so.
 - **`pulse`: theme counts are labelled.** When the clustering tool counts insights and not feedback items, the skill says which it is reporting, or counts the items itself.
 - **`feedback-idea-producer`: existing links can be read from the idea side.** When feedback items come back without their linked ideas, the skill reads each idea's linked feedback items.
