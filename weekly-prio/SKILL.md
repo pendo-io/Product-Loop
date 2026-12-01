@@ -85,9 +85,17 @@ A label filter may be accepted on one and not on another. Where a filter is not 
 nearest scoping the schema offers (such as a product-area or keyword filter) and say so in the
 report.
 
-**Report to user:** "Pulled [N] feedback items from the last [X] days."
+**Set aside items with no feedback in them.** Integrations create some items automatically (for
+example from call recordings), and some of those carry no feedback of their own: the text is only a
+meeting title, a greeting, or empty. Set these aside before clustering and count them. Keep an
+imported item that does carry real feedback, and label it as imported. The clustering and insight
+tools in Steps 3 and 4 cannot leave these items out, so check their themes, counts and quotes
+against the items you kept before using them.
 
-If fewer than 10 items, suggest widening to 14 or 30 days before continuing.
+**Report to user:** "Pulled [N] feedback items from the last [X] days; set aside [M] with no
+feedback in them."
+
+If fewer than 10 items remain, suggest widening to 14 or 30 days before continuing.
 
 ---
 

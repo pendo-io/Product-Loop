@@ -108,6 +108,11 @@ say so.
 Merge results into one table per entity, keeping every frustration count even if the entity was
 only surfaced under one signal's sort.
 
+**Set aside catch-all pages.** Some tagged pages are groupings that cover most of the application:
+the name or URL rule says so (for example "All pages"), or the page's visitor count is close to the
+application's total. They collect every signal and never point at one screen. Leave them out of the
+ranking, and list them below the ranking in the report as set aside, with the reason.
+
 **Compute a friction score per entity** to rank overall (weights are a judgment call, not exact):
 
 ```

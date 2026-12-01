@@ -104,7 +104,8 @@ Capability: *list session replays that include a given page, over a date range.*
 - a minimum session length of 10 seconds, to filter out accidental bounces (check the unit the
   schema expects)
 - a preference for lower-engagement sessions — the confused or stuck ones. If the tool can only set
-  a minimum activity level, fetch what it returns and pick the least active sessions yourself.
+  a minimum activity level, fetch what it returns and pick the least active sessions yourself. Do not go below about 5%
+  activity: a session that is almost entirely idle is usually a tab left open, not a stuck user.
 
 Keep 5 replays. If the tool caps how many replays it returns, the ones you get may all come from
 the last few hours of the period rather than being spread across it. Check their start times and

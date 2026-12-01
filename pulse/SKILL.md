@@ -102,6 +102,10 @@ Listen subscription and the last 7 days. Ask for up to 20 items; if the tool ret
 and offers no way to get more, use what it returns and state the count. Check whether the end date is
 inclusive when you build the range.
 
+Before counting, set aside items that carry no feedback of their own: integrations create some
+items automatically (for example from call recordings) whose text is only a meeting title, a
+greeting, or empty. Say how many you set aside, and apply the counts below to what remains.
+
 If there are 5 or more items, use the capability *cluster feedback into themes* with the same
 filters to group them. Surface the top 3 themes with a count of how many items fall into each. If the
 tool returns each theme's count of insights rather than of feedback items, say which you are
