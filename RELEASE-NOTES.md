@@ -14,7 +14,7 @@ Eight skills used to name the exact connector tools and arguments to call. When 
 
 **What you will notice**
 
-- **A missing tool no longer stops the run.** The skill skips that section, names what was missing and carries on.
+- **A missing tool no longer stops the run.** The skill skips that section, names what was missing and carries on. (`launch-watch` already marked a failed section unavailable; that is unchanged.)
 - **A rejected call is retried once** after the skill re-reads the tool's schema.
 - **Skills that write to Pendo work without write access.** When no tool can link feedback or create an idea, or you have not agreed to writes, `weekly-prio` and `feedback-idea-producer` list the proposed changes for you to make and say that nothing was written.
 - **Reports use the best form your assistant supports.** `funnel-dropoff-investigator`, `friction-finder`, `pulse` and `weekly-prio` deliver a live dashboard where a published page can read Pendo, a dated snapshot where it cannot, and Markdown otherwise. They tell you which one you got. A skill or scheduled run that asks for a specific format still gets that format.
@@ -26,6 +26,17 @@ Eight skills used to name the exact connector tools and arguments to call. When 
 - **`friction-finder` leaves out catch-all pages.** A tagged page that covers most of the application is kept out of the ranking and listed as set aside, so the top hot spot is a real screen.
 - **`funnel-dropoff-investigator` skips idle sessions.** It picks the least active replays at or above about 5% activity, so tabs left open are not offered as stuck users.
 - **`pulse` reads frustration from usage data.** Rage clicks, error clicks and u-turns come from the page and feature usage figures. Where only event counts are available, it reports those and says so.
+
+### Smaller behaviour changes
+
+- **`funnel-dropoff-investigator`: long journeys are measured in segments.** When the funnel tool allows fewer steps than the journey has, the skill runs overlapping funnels, joins them on the shared step and says so in the report.
+- **`funnel-dropoff-investigator` and `weekly-prio` no longer save a Markdown file by default.** The report is delivered in the form your assistant supports; ask for a file if you want one.
+- **`weekly-prio`: more than one feedback call when the tool caps results.** The skill still aims for up to 100 items. When one call returns fewer, it may split the window into shorter date ranges and join the results, and it states the count and the span covered.
+- **`weekly-prio`: competitor list without a config file.** Where the assistant can't read or write `config.json`, the skill asks for your competitors at the start of each interactive run and uses them for that run only.
+- **`weekly-prio`: new ideas are proposed, not created, without write access.** The same read-only rule that covers linking covers creating an idea.
+- **`pulse`: order of frustration sources.** Usage figures come first. A tracked-issues tool is used only when its description says it covers page and feature frustration. In the replay fallback, when the tool can't rank by severity, the skill ranks sessions by their number of frustration events and says so.
+- **`pulse`: theme counts are labelled.** When the clustering tool counts insights and not feedback items, the skill says which it is reporting, or counts the items itself.
+- **`feedback-idea-producer`: existing links can be read from the idea side.** When feedback items come back without their linked ideas, the skill reads each idea's linked feedback items.
 
 **What to do**
 
