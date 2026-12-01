@@ -219,7 +219,8 @@ the PM and date from the text or ask once.
       PM as absent after a query in a form known to work (see
       `references/tracker-mode.md`).
 4. **Gather supplementary context**, the cross-check layer. Skip any
-   source that isn't connected and say which. See `references/sources.md`.
+   source that isn't connected and say which. See `references/sources.md`
+   (start with "How this skill names tools").
    1. **Meeting notes** for the window. The query returns a list of
       notes; fetch each note to get its summary, and read the transcript
       only if the summary is missing.

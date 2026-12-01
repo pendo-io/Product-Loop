@@ -65,6 +65,23 @@ If `subscriptionId` or `pendoHost` is missing, the dashboard still renders; it j
 
 **No Pendo MCP connected?** Say so in one line and point the user to connecting it (the rest of this skill assumes it). Offer to continue from numbers they paste or export from Pendo instead (usage, guide metrics, feedback): run the same analysis and output on that data, label every figure as user-provided, mark what's missing as "no signal yet," and skip in-page refresh.
 
+## Tool names in this skill
+
+This skill names Pendo connector tools and their arguments exactly. It has to: the dashboard page
+re-pulls its numbers with the same calls, so the pin and a local snapshot only agree when both use
+the same tool, arguments and window (see "Numbers the pin shares with a local snapshot"). The names
+are the ones the Pendo MCP server used in December 2026, and connectors change.
+
+Before the first call of a run, read the current schema of each tool you are about to use.
+
+- **A name or argument has changed.** Use the tool whose description matches the signal and build
+  the arguments from its schema, for this run's pin. Say in the chat read which calls differed, and
+  tell the user that **Generate new snapshot** may fail for those sections, because the page still
+  makes the older call.
+- **No connected tool provides a signal.** Mark that section unavailable and name the missing
+  call, as the Honesty rules say. Never guess a tool name or an argument.
+- **Another connector offers a tool with a similar name.** Use the Pendo connector's.
+
 ## Step 1: Scope the launch (always ask, don't assume)
 
 Before pulling anything, get from the user:

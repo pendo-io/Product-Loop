@@ -2,7 +2,8 @@
 
 Load this only when `config.output.mode` is `tracker` or the user asks to
 write the update to a tracker. Markdown in chat is the default and needs
-none of this.
+none of this. Tools are named by capability; see "How this skill names tools"
+in `references/sources.md`.
 
 ## Rules
 
@@ -26,7 +27,7 @@ none of this.
 
 When the user gives a destination URL during setup:
 
-1. Fetch it and confirm it's a database or project you can create records in.
+1. Read it and confirm it's a database or project you can create records in.
 2. Find the title property and a property that links to features. Record
    their exact names in `config.output.tracker`.
 3. If there's no feature link property, tell the user the update will list
@@ -37,10 +38,10 @@ When the user gives a destination URL during setup:
 
 ## Notion examples
 
-The tips below are Notion examples. They apply to Notion's MCP tools and
+The tips below are Notion examples. They apply to Notion's connector and
 save a lot of silent failures; other trackers need their own equivalents.
 
-- **Create a page:** `notion-create-pages` with
+- **Create a page:** create a page in the tracker database with
   `parent: { data_source_id: "<id>" }`. Property values must be strings,
   numbers, or null, so a relation is passed as a JSON-stringified array of
   page URLs, for example
@@ -78,7 +79,7 @@ save a lot of silent failures; other trackers need their own equivalents.
   with the wildcards in the parameter (`"%<id>%"`). Relation and person
   cells are JSON arrays of URLs or `user://` IDs, so a substring match
   works.
-- **Search tools can't filter by relation.** Use `notion-query-data-sources`
+- **Search tools can't filter by relation.** Use the tracker database query
   for "features owned by X".
 - **No drafts.** A Notion page exists or it doesn't, so a review step means
   creating the page and asking the user to edit it in place. Don't create

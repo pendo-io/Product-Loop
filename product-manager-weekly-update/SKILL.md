@@ -195,7 +195,8 @@ Re-setup triggers such as "update my Slack sources", "change my schedule",
    say in chat that it's the default.
 3. **Gather context**, in this order, because later steps refer to earlier
    ones. Skip any source that isn't connected and say which ones you
-   skipped. See `references/sources.md` for tool patterns.
+   skipped. See `references/sources.md` for tool patterns (start with "How
+   this skill names tools").
    1. **Owned features.** From the connected feature tracker (filter on
       the owner field set in `features.owner_field`), or
       `features.list` in config, or ask the user to list them.
