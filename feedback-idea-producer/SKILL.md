@@ -12,7 +12,7 @@ compatibility: >
   can call those tools.
 metadata:
   author: Pendo Product Operations
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 ## When to use

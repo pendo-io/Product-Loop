@@ -5,7 +5,7 @@ license: MIT. LICENSE has complete terms
 compatibility: Standalone. No required connectors or skills; with none connected it works from pasted PM updates. Reads PM updates saved by the product-manager-weekly-update skill if installed (shared folder or tracker). Uses these if connected, for the cross-check; a meeting-notes connector (Notion, Granola, or similar), Slack, Google Drive, Confluence/Jira, and a tracker (Notion or similar). Tracker output and scheduled runs are optional.
 metadata:
   author: Pendo Product Operations
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Product Lead Weekly Update

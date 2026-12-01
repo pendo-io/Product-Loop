@@ -75,7 +75,7 @@ window end as a Unix timestamp, and a limit of 20.
 
 Use the search tool's date-range inputs rather than dates in the query. The
 query supports modifiers such as `in:channel-name`, `from:@user`,
-`is:thread`, `has:link`. Scope each search to the configured and watched
+`is:thread`, `has:link`. Search tools differ in how these are passed: some take them inside the query text, others as a separate filter, and a channel may have to be given by its ID rather than its name. Take the form from the tool's schema. Scope each search to the configured and watched
 channels with an `in:` modifier, one search per channel (for example
 `"\"<feature name>\" in:#channel-a"`); search the whole
 workspace only when the user asks, since generic feature names pull in

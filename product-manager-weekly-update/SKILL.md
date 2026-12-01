@@ -5,7 +5,7 @@ license: MIT. LICENSE has complete terms
 compatibility: Standalone. No required connectors or skills; with none connected it drafts from what the user pastes. Uses these if connected, to gather the week's context automatically; a meeting-notes connector (Notion, Granola, or similar), Slack, Google Drive, Confluence/Jira, and a feature tracker (Notion or similar). Tracker output and scheduled runs are optional.
 metadata:
   author: Pendo Product Operations
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Product Manager Weekly Update

@@ -77,7 +77,7 @@ timestamps, and a limit of 20.
 
 Use the tool's date-range inputs rather than dates in the query. The
 query supports modifiers such as `in:channel-name`, `from:@user`,
-`is:thread`, `has:link`. Run searches only for the features being covered,
+`is:thread`, `has:link`. Search tools differ in how these are passed: some take them inside the query text, others as a separate filter, and a channel may have to be given by its ID rather than its name. Take the form from the tool's schema. Run searches only for the features being covered,
 and only after the configured channel reads.
 
 ## Slack: resolve a handle (setup only)

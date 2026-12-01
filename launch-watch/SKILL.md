@@ -5,7 +5,7 @@ license: MIT. LICENSE has complete terms
 compatibility: Needs the Pendo MCP connector for data (it is the skill's data source). Optional - Pendo Listen (feedback sentiment), a surface that renders HTML artifacts (dashboard; otherwise an HTML file or text block), scheduled tasks (weekly re-pin), and Notion (snapshot mirror, only if asked). No other skills required.
 metadata:
   author: Pendo Product Operations
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # Launch Watch
