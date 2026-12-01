@@ -10,6 +10,9 @@ description: >
   or any request to understand a user flow or journey breakdown. Also trigger when someone shares
   a funnel name or page sequence and asks what's going wrong.
 license: MIT. LICENSE has complete terms
+compatibility: >
+  Needs a connected Pendo data connector (such as the Pendo MCP server) that can run funnels, list
+  session replays and read Listen feedback. Works in any assistant that can call that connector.
 ---
 
 # Funnel Drop-off Investigator
@@ -17,6 +20,29 @@ license: MIT. LICENSE has complete terms
 Diagnose why users drop out of key flows by chaining three data sources — funnel metrics, session
 replays, and qualitative feedback — into a single actionable report. This is the fastest way to
 move from "conversion is low" to "here's why, and here's evidence."
+
+## How this skill names tools
+
+This skill describes each data step as a **capability**: what you need and the inputs that matter.
+It does not tell you which tool to call or what its arguments are named, because connectors change
+their tool names and argument shapes over time.
+
+For every capability:
+
+1. Look through the tools your Pendo connector exposes and pick the one whose description matches
+   the capability. If another connector offers a tool with a similar name, use the Pendo connector's.
+2. Read that tool's current schema before the first call. Build the arguments from the schema: its
+   argument names, its nesting, its units (seconds or milliseconds), whether an end date is
+   inclusive, and any cap on how many rows it returns. Check too for any default it applies when you leave an
+   argument out; a default minimum can silently filter rows.
+3. If the schema has no argument for something this skill asks for (a row limit, a filter), do it
+   yourself on the returned rows and say so in the report.
+4. If no connected tool provides a capability, skip that section, say which capability was missing,
+   and carry on with the rest. Never invent a tool name or guess an argument.
+
+The table under "Tool hints" lists the tool names that matched each capability on the date shown.
+Treat it as a starting point for step 1, not as an instruction. If a hint and the live schema
+disagree, the live schema wins.
 
 ## Workflow
 
@@ -27,35 +53,27 @@ move from "conversion is low" to "here's why, and here's evidence."
 - Time period (default: last 30 days)
 - Product area or page names if known
 
-**Get app context:**
-```
-Use list_all_applications to confirm subId and appId
-```
+**Get app context.** Capability: *list the subscriptions and applications this connection can
+read.* Confirm the subscription and the application to investigate. If more than one fits, ask.
 
 ---
 
 ### Step 2: Run the Funnel Analysis
 
-**Find the funnel by name or search for relevant pages:**
-```
-Use searchEntities with:
-- itemType: "Page" (and optionally "Feature")
-- query: [user-described flow name]
-- limit: 20
-```
+**Find the steps.** Capability: *find tagged pages (and optionally features) by name or meaning.*
+Search for the flow the user described and keep up to 20 candidates per type.
 
-If the user has a named Pendo funnel, use `queryFunnel` directly.
+If the user has a named Pendo funnel, use its steps directly.
 If they're describing a journey rather than an existing funnel, construct the step sequence
 from the pages/features found above and confirm with the user before running.
 
-**Run the funnel:**
-```
-Use queryFunnel with:
-- subId, appId
-- steps: [ordered array of pageId/featureId]
-- startDate / endDate
-- Returns: visitors at each step, conversion rate per step, time between steps
-```
+**Run the funnel.** Capability: *measure an ordered funnel of pages or features over a date range.*
+Inputs that matter: the subscription and application, the ordered steps (each one's type and ID),
+and the period. You need back: visitors at each step, conversion per step, and time between steps.
+
+If the tool caps how many steps one funnel may have and the journey is longer, run overlapping
+funnels (steps 1 to 3, then 3 to 5, and so on) and join them on the shared step. Say in the report
+that the funnel was measured in segments.
 
 **Identify the critical drop-off:**
 - Find the step with the largest absolute visitor drop
@@ -76,23 +94,29 @@ Step 3 → Step 4: ...
 Target the step immediately **before** the biggest drop-off point — these are the sessions
 where users reached the problematic moment but didn't convert.
 
-```
-Use sessionReplayList with:
-- subId, appId
-- startDate / endDate
-- pageId: [page ID of the critical drop-off step]
-- minDuration: 10 (seconds — filter out accidental bounces)
-- activityPercentile: 20 (focus on lower-engagement sessions — the confused or stuck ones)
-- limit: 5
-```
+Capability: *list session replays that include a given page, over a date range.* Inputs that matter:
+
+- the subscription, the application and the same period (if the tool allows a shorter maximum
+  range than the period, use the most recent range it allows and say so)
+- the page of the critical drop-off step. If the tool has no argument named for a page, use
+  whichever argument its schema offers for scoping replays to specific pages or features, and say
+  in the report how the replays were scoped
+- a minimum session length of 10 seconds, to filter out accidental bounces (check the unit the
+  schema expects)
+- a preference for lower-engagement sessions — the confused or stuck ones. If the tool can only set
+  a minimum activity level, fetch what it returns and pick the least active sessions yourself.
+
+Keep 5 replays. If the tool caps how many replays it returns, the ones you get may all come from
+the last few hours of the period rather than being spread across it. Check their start times and
+say in the report which span the replays cover.
 
 Present the replays as a numbered list with:
 - Session ID / visitor ID
-- Duration on page
+- Duration on page (if the tool only gives whole-session duration, show that and label it)
 - Activity level
 - Direct link to replay (if URL available from result)
 
-> **Note to Claude:** Don't summarise what's in the replays — you can't watch them. Simply surface
+> **Important:** Don't summarise what's in the replays — you can't watch them. Simply surface
 > them with enough context for the PM to click through and watch the 3–5 most informative sessions.
 > Explain what to look for: rage clicks, hesitation, repeated scrolling, form abandonment.
 
@@ -100,12 +124,10 @@ Present the replays as a numbered list with:
 
 ### Step 4: Pull Qualitative Feedback for the Drop-off Area
 
-```
-Use get_feedback_items with:
-- subId (Listen subscription)
-- dateRange: last 30 days
-- limit: 50
-```
+Capability: *read raw feedback items from Pendo Listen over a date range.* Inputs that matter: the
+Listen subscription and the last 30 days. If the tool can search feedback by meaning or keyword,
+search for the flow and the critical step's page name. Work from up to 50 items; if the tool returns fewer per
+call and offers no way to get more, use what it returns and state the count.
 
 Then filter/score feedback relevant to the funnel area:
 - Match on page name, feature name, or flow keywords
@@ -114,18 +136,30 @@ Then filter/score feedback relevant to the funnel area:
 
 Surface the top 5–8 most relevant feedback items as direct quotes with source/date.
 
-**Also run topic clustering if volume warrants it:**
-```
-Use generate_feedback_topics with:
-- same filters as above
-- Returns: AI-clustered themes with representative quotes
-```
+**Also run topic clustering if volume warrants it.** Capability: *cluster feedback into themes with
+representative quotes*, using the same filters as above. If the tool returns themes without
+quotes, take each theme's quotes from the raw items you already pulled.
 
 ---
 
 ### Step 5: Generate the Investigation Report
 
-Produce a Markdown artifact saved to `/mnt/user-data/outputs/funnel-investigation-[flow-name]-[date].md`
+The report's content is fixed by the structure below. How it is delivered depends on what the
+assistant you are running in can do. Use the highest level available:
+
+1. **Live dashboard.** If you can publish a page that reads Pendo data when it is opened (a hosted
+   page or canvas with access to the connector), build the report as that page: the funnel as a
+   step chart, the critical step highlighted, replays as links, feedback themes as cards. Show the
+   date the data was last read.
+2. **Static visual.** If you can produce a rendered page or visual but it cannot fetch data itself,
+   build the same layout from this run's numbers and label it as a snapshot with its date.
+3. **Markdown.** Otherwise deliver the report as Markdown, in chat or as a file if the user asks
+   for one.
+
+Tell the user which level you used. Never present a snapshot as live.
+
+If another skill or a scheduled run invoked this skill and asked for a specific format (for example
+plain text to fold into a digest), return that format and skip the levels above.
 
 #### Report Structure
 
@@ -152,7 +186,7 @@ Produce a Markdown artifact saved to `/mnt/user-data/outputs/funnel-investigatio
 These 5 sessions show users who reached [critical step] but didn't complete it.
 Look for: rage clicks, repeated scrolling, hesitation before CTA, form errors.
 
-1. [Visitor/Session ID] — [X]s on page, [activity level] — [link or ID]
+1. [Visitor/Session ID] — [X]s on page (or session length, labelled), [activity level] — [link or ID]
 2. ...
 
 **What to look for in these sessions:**
@@ -195,7 +229,7 @@ Based on the funnel data, replays, and feedback, the most likely causes of drop-
 
 ### Step 6: Present the Report
 
-Use `present_files` to share the Markdown artifact.
+Share the report at the level chosen in Step 5.
 
 Summarise in chat:
 - The single biggest drop-off step and its conversion rate
@@ -205,47 +239,28 @@ Summarise in chat:
 
 ---
 
-## Pendo MCP Tool Reference
+## Tool hints
 
-### queryFunnel
-- `subId`, `appId`: required
-- `steps`: ordered array of `{ type: "page"|"feature", id: "..." }`
-- `startDate` / `endDate`: YYYY-MM-DD
-- Returns: visitors per step, conversion rates, median time between steps
+Names that matched each capability on the Pendo MCP server in **December 2026**. They may have changed
+since. Find the tool by its description and read its schema, as described in "How this skill names
+tools".
 
-### sessionReplayList
-- `subId`, `appId`: required
-- `pageId`: filter to a specific page (the drop-off step)
-- `startDate` / `endDate`
-- `minDuration`: seconds (filter accidental bounces — use 10)
-- `activityPercentile`: 0–100 (lower = less active = potentially confused users)
-- `limit`: number of replays to return (5 is usually enough)
-- Returns: session IDs, visitor IDs, duration, activity %, replay URL if available
-
-### get_feedback_items
-- `subId`: Listen subscription ID
-- `dateRange` or `startDate`/`endDate`
-- `limit`: number of items (50 is a good starting point)
-- Returns: raw feedback verbatims with source, date, sentiment
-
-### generate_feedback_topics
-- Same filters as `get_feedback_items`
-- Returns: AI-clustered themes with representative quotes and counts
-
-### searchEntities
-- `itemType`: "Page", "Feature"
-- `query`: semantic search term
-- `itemIds`: resolve IDs to names
-
-### list_all_applications
-- Returns available subscriptions and apps with IDs
+| Capability | Tool name on that date | Things the schema said then |
+|---|---|---|
+| List subscriptions and applications | `listAllApplications` | Takes no subscription argument |
+| Find pages or features by name or meaning | `listPagesFeaturesAndEvents` | One type per call; a search term needs a search type with it |
+| Measure an ordered funnel | `queryFunnel` | 2 to 3 steps per funnel; dates go in one date-range object |
+| List session replays for a page | `sessionReplayList` | Minimum duration in milliseconds; at most 31 days and 50 replays (the most recent ones); activity filter is a minimum only; a page is passed as an inline entity group, and an unknown ID is rejected |
+| Read raw Listen feedback | `getFeedbackItems` | Dates go inside a filters object; end date is exclusive; at most 30 items |
+| Cluster feedback into themes | `generateFeedbackTopics` | Same filters object |
 
 ---
 
 ## Error Handling
 
 - **Funnel has no data**: Check date range — widen if needed. Confirm page IDs are correct.
-- **No replays returned**: Widen date range, lower `minDuration`, or raise `activityPercentile`.
+- **A call is rejected for its arguments**: Re-read that tool's schema, rebuild the arguments from it, and retry once. If it fails again, report the error text and skip that section.
+- **No replays returned**: Widen date range, lower the minimum session length, or lower the minimum activity level.
 - **No relevant feedback**: Run without page filter to get broader feedback pool, then manually filter for relevance.
 - **Can't resolve page names**: Show IDs and ask user to confirm which pages map to which funnel steps.
-- **Funnel steps are unclear**: Present candidate pages from `searchEntities` and ask user to confirm the sequence before running.
+- **Funnel steps are unclear**: Present the candidate pages you found and ask user to confirm the sequence before running.
