@@ -10,7 +10,7 @@ Eight skills used to name the exact connector tools and arguments to call. When 
 |---|---|
 | `funnel-dropoff-investigator`, `friction-finder`, `pulse`, `weekly-prio`, `feedback-idea-producer` | Every Pendo data step is described as a capability. A "Tool hints" table at the end lists the tool names that matched in December 2026. |
 | `product-manager-weekly-update`, `product-lead-weekly-update` | Every chat, document and tracker step in `references/sources.md` and `references/tracker-mode.md` is described as a capability, with the same kind of hints table. Your saved settings are unchanged. |
-| `launch-watch` | Still names its Pendo calls exactly, because the dashboard page repeats them. A new section says what to do when a name or argument has changed. |
+| `launch-watch` | Still names its Pendo calls exactly, because the dashboard page repeats them. A new section says what to do when a name or argument has changed. Where the dashboard template can't be used, the skill now builds the page itself as a dated snapshot, without refresh, export or history, and says so. |
 
 **What you will notice**
 
