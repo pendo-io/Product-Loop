@@ -63,7 +63,7 @@ The table under "Tool hints" lists the tool names that matched each capability o
 Treat it as a starting point for step 1, not as an instruction. If a hint and the live schema
 disagree, the live schema wins.
 
-**Writes.** Four capabilities in this skill change data in Pendo: linking feedback to an idea
+**Writes.** Three capabilities in this skill change data in Pendo: linking feedback to an idea
 (Step 5), creating an idea (Step 5), and, as a revert only, unlinking feedback from an idea (the
 skill does not call it itself). Use the link and create capabilities only under the rules in Step 5:
 a link needs the user's confirmation, or `feedback_idea.auto_link` set to `true`, and a create

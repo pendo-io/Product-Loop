@@ -34,6 +34,9 @@ Eight skills used to name the exact connector tools and arguments to call. When 
 - **`weekly-prio`: more than one feedback call when the tool caps results.** The skill still aims for up to 100 items. When one call returns fewer, it may split the window into shorter date ranges and join the results, and it states the count and the span covered.
 - **`weekly-prio`: competitor list without a config file.** Where the assistant can't read or write `config.json`, the skill asks for your competitors at the start of each interactive run and uses them for that run only.
 - **`weekly-prio`: new ideas are proposed, not created, without write access.** The same read-only rule that covers linking covers creating an idea.
+- **`weekly-prio`: a named product area is looked up.** When you name a product area and the connector can list areas, the skill resolves the name there and asks which one you mean if several match.
+- **`weekly-prio`: the competitive section follows the report.** It is added as a section of the dashboard or snapshot, or as an appendix in Markdown, and is skipped with a note when the assistant has no web search.
+- **Weekly updates: search scoping depends on the tool.** A channel or author filter may go in the query text or in a separate filter, and a channel may need its ID.
 - **`pulse`: order of frustration sources.** Usage figures come first. A tracked-issues tool is used only when its description says it covers page and feature frustration. In the replay fallback, when the tool can't rank by severity, the skill ranks sessions by their number of frustration events and says so.
 - **`pulse`: theme counts are labelled.** When the clustering tool counts insights and not feedback items, the skill says which it is reporting, or counts the items itself.
 - **`feedback-idea-producer`: existing links can be read from the idea side.** When feedback items come back without their linked ideas, the skill reads each idea's linked feedback items.
