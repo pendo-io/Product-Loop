@@ -5,7 +5,7 @@ license: MIT. LICENSE has complete terms
 compatibility: Standalone. No required connectors or skills; with none connected it works from pasted PM updates. Reads PM updates saved by the product-manager-weekly-update skill if installed (shared folder or tracker). Uses these if connected, for the cross-check; a meeting-notes connector (Notion, Granola, or similar), Slack, Google Drive, Confluence/Jira, and a tracker (Notion or similar). Tracker output and scheduled runs are optional.
 metadata:
   author: Pendo Product Operations
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Product Lead Weekly Update
@@ -219,7 +219,8 @@ the PM and date from the text or ask once.
       PM as absent after a query in a form known to work (see
       `references/tracker-mode.md`).
 4. **Gather supplementary context**, the cross-check layer. Skip any
-   source that isn't connected and say which. See `references/sources.md`.
+   source that isn't connected and say which. See `references/sources.md`
+   (start with "How this skill names tools").
    1. **Meeting notes** for the window. The query returns a list of
       notes; fetch each note to get its summary, and read the transcript
       only if the summary is missing.

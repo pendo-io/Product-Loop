@@ -2,6 +2,12 @@
 name: "weekly-prio"
 description: "Pull, cluster, and prioritise recent product feedback from Pendo Listen, then link the top themes directly to existing ideas in your product backlog. Use this skill for weekly or daily product prioritisation rituals, feedback triage, backlog grooming informed by qual data, or any time you want to know \"what are customers telling us right now?\" Trigger on phrases like \"weekly prioritisation\", \"triage my feedback\", \"what's customers are saying this week\", \"pull recent feedback\", \"link feedback to ideas\", \"what should I prioritise\", \"feedback themes\", \"cluster my feedback\", \"what are the top themes\", \"morning product review\", \"daily feedback digest\", or any request to review, sort, or act on recent customer feedback. Also trigger when someone asks what to work on next or wants to ground their backlog in customer evidence."
 license: MIT. LICENSE has complete terms
+compatibility: >
+  Needs a connected Pendo data connector (such as the Pendo MCP server) that can read Listen
+  feedback and backlog ideas. Linking feedback to ideas needs a connector tool that can write; without
+  one the skill lists the proposed links for you to make by hand. Competitive research needs web
+  search; the conviction document needs a connected document workspace or a pasted document. Works in
+  any assistant that can call those tools.
 ---
 
 # Weekly Prio
@@ -10,6 +16,35 @@ Pull recent customer feedback from Pendo Listen, cluster it into actionable them
 by volume and recency, link the top items to ideas in your product backlog, and run a targeted
 competitive intel sweep framed by your product conviction document. Run this every Monday morning
 (or whenever you need to ground your priorities in real customer evidence).
+
+## How this skill names tools
+
+This skill describes each data step as a **capability**: what you need and the inputs that matter.
+It does not tell you which tool to call or what its arguments are named, because connectors change
+their tool names and argument shapes over time.
+
+For every capability:
+
+1. Look through the tools your Pendo connector exposes and pick the one whose description matches
+   the capability. If another connector offers a tool with a similar name, use the Pendo connector's.
+2. Read that tool's current schema before the first call. Build the arguments from the schema: its
+   argument names, its nesting, its units, whether an end date is inclusive, which filters it
+   accepts, and any cap on how many rows it returns. Check too for any default it applies when you leave an
+   argument out; a default minimum can silently filter rows.
+3. If the schema has no argument for something this skill asks for (a row limit, a filter), do it
+   yourself on the returned rows and say so in the report.
+4. If no connected tool provides a capability, skip that section, say which capability was missing,
+   and carry on with the rest. Never invent a tool name or guess an argument.
+
+The table under "Tool hints" lists the tool names that matched each capability on the date shown.
+Treat it as a starting point for step 1, not as an instruction. If a hint and the live schema
+disagree, the live schema wins.
+
+**Writes.** Two capabilities in this skill change data in Pendo: linking feedback to an idea
+(Step 6) and creating an idea (Step 5). Use them only after the user has agreed to the specific
+change. If no connected tool can do the write, or the user has not agreed to writes, do not try
+another route: list the proposed changes for the user to make by hand, and say plainly that nothing
+was written to Pendo.
 
 ## Workflow
 
@@ -24,39 +59,52 @@ first. If `weekly_prio.competitors` is missing, ask once: "Which direct competit
 weekly competitive sweep cover? Name two to five, or say none." Save the confirmed names to
 `weekly_prio.competitors` (a list of names; an empty list means none) and leave other sections
 of the file untouched. Later runs read the saved list and don't ask again unless the user says
-"change my competitors". On a scheduled or unattended run, never ask: use what is saved.
+"change my competitors". On a scheduled or unattended run, never ask: use what is saved. If you
+cannot read or write that file in this assistant, ask for the names at the start of each
+interactive run and use them for that run only.
 
-**Get subscription context:**
-```
-Use list_all_applications to confirm subId
-```
+**Get subscription context.** Capability: *list the subscriptions and applications this connection
+can read.* Confirm the subscription that holds the Listen feedback. If more than one fits, ask.
+
+If the user named a product area and the connector can list product areas, resolve the name to an
+area there. If several areas match, show them and ask which to use rather than picking one.
 
 ---
 
 ### Step 2: Pull Raw Feedback
 
-```
-Use get_feedback_items with:
-- subId: [Listen subscription]
-- startDate: [N days ago]
-- endDate: [today]
-- labels: [product area label if specified]
-- limit: 100
-```
+Capability: *read raw feedback items from Pendo Listen over a date range.* Inputs that matter: the
+Listen subscription, the start and end of the window, and the product area or label if one was
+specified. Check whether the end date is inclusive; if it is exclusive, set it to the day after
+the last day you want. Aim for up to 100 items. If the tool returns fewer per call and offers no
+way to get more, you may split the window into consecutive shorter date ranges and join the
+results, or use what it returns; either way, state the count and the span the items cover.
 
-**Report to user:** "Pulled [N] feedback items from the last [X] days."
+Check which filters this tool and the clustering and insight tools in Steps 3 and 4 each accept.
+A label filter may be accepted on one and not on another. Where a filter is not accepted, use the
+nearest scoping the schema offers (such as a product-area or keyword filter) and say so in the
+report.
 
-If fewer than 10 items, suggest widening to 14 or 30 days before continuing.
+**Set aside items with no feedback in them.** Integrations create some items automatically (for
+example from call recordings), and some of those carry no feedback of their own: the text is only a
+meeting title, a greeting, or empty. Set these aside before clustering and count them. Keep an
+imported item that does carry real feedback, and label it as imported. The clustering and insight
+tools in Steps 3 and 4 cannot leave these items out, so check their themes, counts and quotes
+against the items you kept before using them.
+
+**Report to user:** "Pulled [N] feedback items from the last [X] days; set aside [M] with no
+feedback in them."
+
+If fewer than 10 items remain, suggest widening to 14 or 30 days before continuing.
 
 ---
 
 ### Step 3: Cluster Into Themes
 
-```
-Use generate_feedback_topics with:
-- same filters as above
-- Returns: AI-clustered themes with representative quotes, counts, sentiment
-```
+Capability: *cluster feedback into themes*, using the same filters as above where the tool accepts
+them. You need back: theme names and how many items each covers. If the tool returns themes
+without representative quotes or sentiment, take each theme's quotes and judge its dominant
+sentiment from the raw items you already pulled.
 
 **Post-process:**
 - Sort by volume (most-mentioned first)
@@ -81,40 +129,46 @@ For each top theme (top 5):
 - Note accounts or segments mentioned repeatedly (enterprise, power users)
 - Flag urgent issues (outages, blockers, compliance, churn signals)
 
-```
-Use get_feedback_insights with same filters for a higher-level AI summary
-```
+Capability: *summarise feedback into higher-level insights*, using the same filters as above where
+the tool accepts them.
 
 ---
 
 ### Step 5: Match Themes to Ideas
 
-For each of the top 3–5 themes, search the product backlog:
+For each of the top 3–5 themes, search the product backlog.
 
-```
-Use get_ideas with:
-- query: [theme name or keywords]
-- limit: 5 per theme
-```
+Capability: *search backlog ideas by meaning or keyword.* Inputs that matter: the subscription and
+the theme name or keywords. Keep the 5 best matches per theme. If the tool has no per-search limit
+or cannot rank by meaning, take what it returns and pick the closest 5 yourself, and say so. If it
+caps how many ideas it returns, note the cap.
 
 For each theme, confirm the best match with the user:
 > "For theme '[Theme Name]', I found these ideas — which should I link to? Or create a new one?"
+
+If the user wants a new idea, the capability is *create a backlog idea* (a write). Inputs that
+matter: the subscription, at least one application, a title and a description; read every field
+back to the user and get their yes before submitting. If no connected tool can create ideas, or the
+user has not agreed to writes, add the proposed idea (title and description) to the list of changes
+for the user to make by hand, as described under "Writes".
 
 ---
 
 ### Step 6: Link Feedback to Ideas
 
-For each confirmed theme → idea match:
+For each confirmed theme → idea match, the capability is *link a feedback item to an idea* (a
+write). Inputs that matter: the subscription, the idea, and the feedback item. If the tool links
+one feedback item per call, make one call per item.
 
-```
-Use link_idea_and_feedback with:
-- ideaId: [confirmed idea ID]
-- feedbackId: [feedback item ID]
-```
+Link the most representative 2–3 items per theme. If no connected tool can link, or the user has
+not agreed to writes, do not call anything: list each proposed link with the idea's title and ID
+and the feedback items' IDs, so the user can make the links by hand, and say that nothing was
+written to Pendo.
 
-Link the most representative 2–3 items per theme. Report linkage summary:
+Report linkage summary:
 ```
 ✅ Theme: [Name] → Idea: [Title] (linked 3 feedback items)
+📋 Theme: [Name] → Idea: [Title] (proposed, not written: ideaId=..., feedback IDs=[...])
 ⏭️  Theme: [Name] → No match found, skipped
 ```
 
@@ -122,7 +176,22 @@ Link the most representative 2–3 items per theme. Report linkage summary:
 
 ### Step 7: Generate the Prioritisation Brief
 
-Save a Markdown artifact to `/mnt/user-data/outputs/prioritisation-brief-[date].md`
+The brief's content is fixed by the structure below. How it is delivered depends on what the
+assistant you are running in can do. Use the highest level available:
+
+1. **Live dashboard.** If you can publish a page that reads Pendo data when it is opened (a hosted
+   page or canvas with access to the connector), build the brief as that page: themes as cards with
+   their quotes, the linkage summary as a table, escalations highlighted. Show the date the data
+   was last read.
+2. **Static visual.** If you can produce a rendered page or visual but it cannot fetch data itself,
+   build the same layout from this run's numbers and label it as a snapshot with its date.
+3. **Markdown.** Otherwise deliver the brief as Markdown, in chat or as a file if the user asks for
+   one.
+
+Tell the user which level you used. Never present a snapshot as live.
+
+If another skill or a scheduled run invoked this skill and asked for a specific format (for example
+plain text to fold into a digest), return that format and skip the levels above.
 
 #### Report Structure
 
@@ -175,7 +244,8 @@ Save a Markdown artifact to `/mnt/user-data/outputs/prioritisation-brief-[date].
 If none: "No escalation-level items this period."
 ```
 
-Use `present_files` to share the Markdown brief with the user.
+If nothing was written to Pendo (see "Writes"), mark the "Linked to" lines and the Linkage Summary
+as proposed, and keep the list of proposed links and ideas with their IDs in the brief.
 
 ---
 
@@ -190,14 +260,11 @@ competitors are saved" in 8b.
 
 #### 8a: Fetch the Product Conviction Document
 
-Search Notion for the conviction document for this feature area:
-
-```
-Use notion-search with query: "[product area] conviction" OR "[product area] product brief"
-```
-
-If found in Notion, read the full document. If the document is in Google Drive (Notion will
-show a link), extract the file ID and use `read_file_content` to fetch the body.
+Capability: *search the team's document workspace, if one is connected, for the conviction
+document for this feature area.* Search for "[product area] conviction" or "[product area] product
+brief", then open and read the full document. If the search finds a link to a document held in a
+different system, open it with whichever connected tool can read that system. If no document
+workspace is connected, ask the user to paste the document, or carry on without it.
 
 From the conviction doc, extract:
 - **Core technical bet** (what your product is uniquely doing)
@@ -214,6 +281,9 @@ instead.
 For each direct competitor, run a targeted search framed by the conviction doc's bets.
 The point isn't a generic "what is Competitor A doing" sweep — it's "what is Competitor A doing
 on the specific problem our conviction doc is trying to solve?"
+
+Capability: *search the web.* If no web search is available, skip Step 8 and say that competitive
+research was skipped because no web search was available.
 
 **Competitors to cover every week:** the names saved in `weekly_prio.competitors` (Step 1).
 "Competitor A" and "Competitor B" in this file are only examples; never search for them.
@@ -252,23 +322,15 @@ For each competitor and emerging player, produce a card with:
 **Key framing:** always connect competitor moves back to the conviction doc's bets. "Competitor B
 launched X" is useless without "...which directly competes with our bet that Y, because Z."
 
-#### 8d: Update the Right-Panel Artifact
+#### 8d: Add the Competitive Findings to the Brief
 
-If a Cowork artifact exists for this feature area's prioritisation brief, add or refresh a
-"🔍 Compete" tab to it with the competitive findings. Each competitor gets an expandable card
-with threat badge, what they shipped, insight callouts, and idea linkage or net-new flags.
+Add the competitive findings to the brief at the same delivery level you chose in Step 7, as a
+"🔍 Compete" section. Each competitor gets a card with threat badge, what they shipped, insight
+callouts, and idea linkage or net-new flags. In a live dashboard or static visual, make it its own
+tab or section; in Markdown, make it an appendix at the end of the brief.
 
-At the bottom of the Compete tab, include a "Net-new things to think about" section for any
+At the bottom of the Compete section, include a "Net-new things to think about" list for any
 strategic signals not in the conviction doc.
-
-```
-Use update_artifact with:
-- id: [existing artifact id]
-- html_path: [updated HTML file with compete tab added]
-- update_summary: "Refreshed 🔍 Compete tab: [top competitor move] ..."
-```
-
-If no artifact exists, include the competitive findings as an appendix in the Markdown brief.
 
 ---
 
@@ -277,26 +339,31 @@ If no artifact exists, include the competitive findings as an appendix in the Ma
 Summarise in chat:
 - The #1 feedback theme by volume and its sentiment
 - Whether any urgent/escalation items were found
-- How many ideas were successfully linked, and how many gaps remain
+- How many ideas were successfully linked, and how many gaps remain (or, if no write was made,
+  how many links are proposed for you to make by hand and that nothing was written)
 - The top competitive signal from this week's sweep and its threat level, or the reason the
   sweep was skipped
 
 ---
 
-## Pendo MCP Tool Reference
+## Tool hints
 
-| Tool | Purpose |
-|------|---------|
-| `list_all_applications` | Confirm subId |
-| `get_feedback_items` | Pull raw feedback verbatims |
-| `generate_feedback_topics` | AI-clustered themes with quotes + counts |
-| `get_feedback_insights` | Higher-level AI insight summary |
-| `get_ideas` | Search backlog for matching ideas |
-| `link_idea_and_feedback` | Attach feedback to an idea |
+Names that matched each capability on the Pendo MCP server in **December 2026**. They may have changed
+since. Find the tool by its description and read its schema, as described in "How this skill names
+tools".
 
-**For conviction doc:** `notion-search` → `notion-fetch` or Google Drive `read_file_content`
+| Capability | Tool name on that date | Things the schema said then |
+|---|---|---|
+| List subscriptions and applications | `listAllApplications` | Takes no subscription argument; returns every subscription with its apps |
+| Read raw Listen feedback | `getFeedbackItems` | Dates and label go inside a filters object; end date is exclusive; at most 30 items; no row-limit argument |
+| Cluster feedback into themes | `generateFeedbackTopics` | Same filters object, but no label filter; returns theme name, description and item count only (no quotes or sentiment) |
+| Summarise feedback into insights | `getFeedbackInsights` | Same filters object, but no label filter; returns a summary, explanation and supporting quote |
+| Search backlog ideas | `getIdeas` | Search terms go in the filters object (a meaning-based term list and an exact-match term list); no limit argument; at most 30 ideas |
+| Create a backlog idea (write) | `createIdeaItem` | Needs the subscription, at least one application, a title and a description; its description asks you to read every field back to the user before submitting |
+| Link a feedback item to an idea (write) | `linkIdeaAndFeedback` | Needs the subscription, the idea ID and one feedback item ID per call |
 
-**For competitive intel:** `WebSearch` (one search per competitor per week)
+Other capabilities in this skill use tools outside the Pendo connector: reading a conviction
+document uses whichever document workspace is connected, and the competitive sweep uses web search.
 
 ---
 
@@ -316,10 +383,11 @@ Summarise in chat:
 ## Error Handling
 
 - **Low feedback volume**: Widen date range; note in report
+- **Row cap reached**: Say how many items came back and what span they cover; if you split the window, say so
 - **No conviction doc found**: Use top themes as framing; suggest the user create a conviction doc
 - **No matching ideas**: Surface the theme; suggest creating a new idea
-- **link_idea_and_feedback fails**: Note in report with IDs for manual linking
+- **A call is rejected for its arguments**: Re-read that tool's schema, rebuild the arguments from it, and retry once. If it fails again, report the error text and skip that section.
+- **The link or create step is unavailable or fails**: Note it in the report with the idea and feedback IDs for manual linking, and say nothing was written
 - **Competitor search returns nothing relevant**: Note "no material moves this week" for that
   competitor — don't skip or hallucinate
 - **Themes look too broad**: Ask user to refine the product area filter and re-run clustering
-

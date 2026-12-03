@@ -2,10 +2,17 @@
 name: feedback-idea-producer
 description: 'Produces a digest of what customers are saying: pulls recent Pendo Listen feedback for your focus areas (or feedback you paste or export), filters out system-ingested noise, clusters it into typed themes (bug / feature request / pain point / praise), spots what is NEW since the last run, matches top themes to backlog ideas and proposes feedback links for your OK (automatic only if you turn that on), and suggests connecting each matched idea to its feature record. Renders a digest in chat, or a structured update for a digest composer. Single owner of linking Listen feedback to backlog ideas and of the feedback lens in the daily digest. Not for support-ticket trends (use support-trends-producer), call signal (use field-qual-producer), or composing the digest (use digest-composer). Triggers: "what are customers saying", "triage my feedback", "feedback themes", "what should I prioritise", "cluster my feedback", "link feedback to ideas", "daily/weekly feedback digest". Can also run on a schedule.'
 license: MIT. LICENSE has complete terms
-compatibility: Standalone. Works on pasted or exported feedback with no connectors. Pendo MCP (Pendo Listen feedback and ideas) is the primary optional source and enables idea matching, linking, and ARR. Optional feature tracker (Notion, Jira, Airtable, or similar) for the idea-to-feature suggestion. Optional Slack for posting the digest. Feeds digest-composer if installed.
+compatibility: >
+  Standalone. Works on pasted or exported feedback with no connectors. A connected Pendo data
+  connector (such as the Pendo MCP server) that can read Pendo Listen feedback and ideas is the
+  primary optional source and enables idea matching and ARR. Linking feedback to ideas and creating
+  ideas need a connector tool that can write; without one the skill lists the proposed changes for
+  you to make by hand. Optional feature tracker for the idea-to-feature suggestion. Optional chat
+  channel for posting the digest. Feeds digest-composer if installed. Works in any assistant that
+  can call those tools.
 metadata:
   author: Pendo Product Operations
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 ## When to use
@@ -33,6 +40,38 @@ revertible), and **suggesting** the connection between that idea and its feature
 "PM" below means whoever owns the product area. "Focus areas" are the product areas the user
 cares about.
 
+## How this skill names tools
+
+This skill describes each Pendo data step as a **capability**: what you need and the inputs that
+matter. It does not tell you which tool to call or what its arguments are named, because connectors
+change their tool names and argument shapes over time.
+
+For every capability:
+
+1. Look through the tools your Pendo connector exposes and pick the one whose description matches
+   the capability. If another connector offers a tool with a similar name, use the Pendo connector's.
+2. Read that tool's current schema before the first call. Build the arguments from the schema: its
+   argument names, its nesting, whether an end date is inclusive, which filters it accepts, and any
+   cap on how many rows it returns. Check too for any default it applies when you leave an
+   argument out; a default minimum can silently filter rows.
+3. If the schema has no argument for something this skill asks for (a row limit, a filter), do it
+   yourself on the returned rows and say so in the report.
+4. If no connected tool provides a capability, skip that section, say which capability was missing,
+   and carry on with the rest. Never invent a tool name or guess an argument.
+
+The table under "Tool hints" lists the tool names that matched each capability on the date shown.
+Treat it as a starting point for step 1, not as an instruction. If a hint and the live schema
+disagree, the live schema wins.
+
+**Writes.** Three capabilities in this skill change data in Pendo: linking feedback to an idea
+(Step 5), creating an idea (Step 5), and, as a revert only, unlinking feedback from an idea (the
+skill does not call it itself). Use the link and create capabilities only under the rules in Step 5:
+a link needs the user's confirmation, or `feedback_idea.auto_link` set to `true`, and a create
+always needs the user's approval. If no connected tool can do the write, or the user has not agreed
+to writes, do not try another route: list the proposed changes for the user to make by hand (each
+proposed link with the idea's title and ID and the feedback items' IDs; each proposed idea with its
+draft), and say plainly that nothing was written to Pendo.
+
 ## Done
 
 - **Result:** a readable feedback digest in chat (Step 7), or, under a composer, the structured
@@ -51,14 +90,13 @@ cares about.
 Hard stops:
 
 - Never create an idea on your own, because creating is the user's call (the autonomy boundary in
-  Step 5); stage it as a 🟡 `create_idea` with the draft and call `createIdeaItem` only after
-  approval.
+  Step 5); stage it as a 🟡 `create_idea` with the draft and create it only after approval.
 - Never invent feedback, themes, quotes, or ids, because a quiet day is a valid answer and the
   composer merges on real ids; with nothing provided or connected, say so and stop, and with no ids
   emit an empty provenance set.
-- Never take counts, quotes, or themes from `generateFeedbackTopics` or `getFeedbackInsights`,
-  because they cannot be filtered by author and include system-ingested items; count from your own
-  assignment of the kept `getFeedbackItems` items.
+- Never take counts, quotes, or themes from the theme-clustering or insight capabilities, because
+  they cannot be filtered by author and include system-ingested items; count from your own
+  assignment of the kept raw feedback items.
 - Never infer an account from an email domain or a name. Account names aren't unique; resolve by
   id, or keep the item's own account and say so.
 - Never guess `idea_field` or create a tracker property; read the tracker schema, and if the field
@@ -68,17 +106,17 @@ Hard stops:
 
 **Authority.** Every write this skill can make:
 
-- Pendo Listen: `linkIdeaAndFeedback` on 2 to 3 representative unlinked items per confident match,
+- Pendo Listen: the link capability on 2 to 3 representative unlinked items per confident match,
   after one confirmation, or without asking when `auto_link` is true. Each applied link is logged so
-  it can be reverted with `unlinkIdeaFeedback`; the skill does not call the revert itself. Read
-  each link back (the item's `linkedIdeas` from `getFeedbackItems`) before reporting it ✅.
-- Pendo Listen: `createIdeaItem`, then `linkIdeaAndFeedback` on its representative items, only
-  after the user approves. Re-read the new idea with `getIdeas` and its links as above before
-  reporting it created.
+  it can be reverted with the unlink capability; the skill does not call the revert itself. Read
+  each link back (the item's `linkedIdeas` from the raw feedback read) before reporting it ✅.
+- Pendo Listen: the create-idea capability, then the link capability on its representative items,
+  only after the user approves. Re-read the new idea with the ideas read capability and its links as
+  above before reporting it created.
 - Feature tracker: sets `idea_field` on a record only after the user approves, then re-fetches
   the record to confirm the value.
-- Slack or another channel: posts the digest only when `feedback_idea.standalone_digest` is set,
-  and confirms it by opening the returned message permalink.
+- A chat channel: posts the digest only when `feedback_idea.standalone_digest` is set, and confirms
+  it by opening the link to the posted message that the tool returns.
 - Its own `config.json`: `last_run` every run, the `idea_index` cache at setup or refresh, and
   focus areas or other values when the user agrees to save them. Re-read the file after each write.
 
@@ -87,7 +125,7 @@ A write that doesn't read back is reported as unconfirmed, not done. Everything 
 ## Judgment vs mechanics
 
 The model judges: clustering kept items into themes, each theme's type, urgency in the escalation
-scan, whether an idea match is confident, quote choice, and phrasing. Pendo MCP tools gather the
+scan, whether an idea match is confident, quote choice, and phrasing. Connector tools gather the
 feedback, ideas, existing links, and account metadata. These mechanics are still done by the model
 from prose and are candidates for code: sub-window merging and the per-day coverage tally, item and
 distinct-account counts, distinct-source counting, the NEW-since-last-run mark, backlog slice
@@ -109,9 +147,9 @@ its quote. Fix what fails and check once more; if a check still fails, ship with
 
 ## Sources, in order of preference
 
-1. **Pendo MCP connected** (Pendo Listen): the full workflow below, including idea matching,
+1. **Pendo connector connected** (Pendo Listen): the full workflow below, including idea matching,
    linking, and ARR.
-2. **No Pendo MCP:** ask the user to paste feedback or share an export (CSV or similar; ideally
+2. **No Pendo connector:** ask the user to paste feedback or share an export (CSV or similar; ideally
    with item id, date, author, account, text, and product area). Run Steps 1 to 4 and the
    rendering rules on that data. Idea matching (Step 5) runs only against an idea list the user
    also provides, and only as suggestions: nothing is linked. A theme with no match in that list
@@ -126,23 +164,23 @@ All identity comes from config. When a composer or orchestrator is present it ma
 when run alone, keep them in a local `config.json` (shape in `config.example.json` in this folder)
 or ask for them once and offer to save:
 
-- `focus_areas`: the user's product area(s); resolve to Pendo **product-area IDs** (under the
-  conductor, use its `pendo.product_area_ids` when set). If none set, fall back to the full
-  firehose and say so.
+- `focus_areas`: the user's product area(s); resolve to Pendo **product-area IDs** (capability:
+  *list the product areas in a subscription*; under the conductor, use its `pendo.product_area_ids`
+  when set). If none set, fall back to the full firehose and say so.
 - `feedback_idea.subscription_id`: the Pendo subscription that holds your Listen data (from the
-  Pendo connection). When the daily-digest conductor runs this skill (or its shared config exists
-  at `<workspace>/.daily-digest/config.json`), read the conductor's `pendo.subscription_id` first,
-  then this key.
+  Pendo connection). When the daily-digest conductor runs this skill (or its shared config exists at
+  `<workspace>/.daily-digest/config.json`),
+  read the conductor's `pendo.subscription_id` first, then this key.
 - `feedback_idea.window_days`: how many days back to look. Default 7; when the window holds fewer
   than about 15 items, widen it to 14 on your own.
 - `feedback_idea.auto_link`: whether confident feedback-to-idea links are applied without asking
   (default `false`; see Step 5).
 - `feedback_idea.standalone_digest`: optional `{channel, cadence}` if the user also wants the
-  categorized digest posted somewhere (for example a Slack channel). Default off; the digest
+  categorized digest posted somewhere (for example a team chat channel). Default off; the digest
   renders in chat.
-- `feedback_idea.feature_tracker`: optional. The feature tracker (a Notion database, Jira
-  project, Airtable base, or similar) to reconcile ideas against, as `{type, ref}`. If unset, skip
-  the idea-to-feature hop and say so.
+- `feedback_idea.feature_tracker`: optional. The team's feature tracker (a database, ticket
+  project, or similar) to reconcile ideas against, as `{type, ref}`. If unset, skip the
+  idea-to-feature hop and say so.
 - `feedback_idea.idea_field`: the feature-record property that stores the linked **idea** (for
   example a Pendo Listen idea). Used to detect whether an idea is already connected to a feature and, if not, to suggest
   the connection. Read the tracker's schema to confirm it exists. Never create it. If it can't be
@@ -160,8 +198,8 @@ or ask for them once and offer to save:
   example `<your Pendo app URL>/s/{subscriptionId}/listen/validate?openItem={ideaId}`); render
   the idea **title** as the link text. Read `org_constants.feedback_idea_url_pattern` first when
   the daily-digest conductor passes it (or its shared config exists at
-  `<workspace>/.daily-digest/config.json`), then this key. If neither is set, reference the idea
-  by title without a link, plus its id in plain text when the id is known.
+  `<workspace>/.daily-digest/config.json`), then this key. If neither is
+  set, reference the idea by title without a link, plus its id in plain text when the id is known.
 - `feedback_idea.idea_index`: the cached map of existing backlog ideas in the user's areas (idea id
   to title and area), built in Setup step 2 and refreshed weekly or on demand, so each run matches
   themes against a known set. With a pasted idea list, build it from the paste. Starts empty.
@@ -179,7 +217,7 @@ Ground the skill in the person's world before the recurring loop runs.
 
 1. **Confirm focus areas: the FULL scope, not a subset.** Read `focus_areas`; if empty, ask once and save. **If the user leads multiple areas** (has PMs reporting to them), resolve their *entire* portfolio (every product area they own) and treat all of them as in-scope. Do **not** quietly narrow to a convenient subset: pull each area in the sweep and account for **all** of them in the output, including the quiet ones (render a swept-but-empty area explicitly, for example *"Calendar Sync: quiet"*), so a leader can trust the read is complete. If you cannot resolve an area to a Pendo product-area ID, say so rather than dropping it silently. (With pasted data, match areas to the product-area labels in the data instead.)
 2. **Figure out the relevant existing ideas.** For those areas, pull every current backlog idea
-   (`getIdeas` scoped to the areas, read in full as in Step 5) and build a lightweight map of what already exists, so each
+   (the ideas read capability scoped to the areas, read in full as in Step 5) and build a lightweight map of what already exists, so each
    run matches against a known set rather than searching cold. Cache it in
    `feedback_idea.idea_index` (refreshed weekly or on demand).
 3. **Reconcile ideas and feature records** (only if a feature tracker is configured). For each of
@@ -194,19 +232,22 @@ exists (and rebuilds it if missing).
 ## Workflow
 
 ### 1. Pull raw feedback (delta-aware)
-`listAllApplications` to confirm the subscription. Then `getFeedbackItems` with the subscription,
-the `productAreaIds` resolved from `focus_areas`, `startDate` = window start, `endDate` = tomorrow
-(`endDate` behaves as exclusive, so an end of today would drop today's items).
+Capability: *list the subscriptions and applications this connection can read.* Confirm the
+subscription. Then capability: *read raw feedback items from Pendo Listen over a date range.* Inputs
+that matter: the subscription, the product areas resolved from `focus_areas`, the window start, and
+the window end. Check whether the end date is inclusive; if it is exclusive, set the end to
+tomorrow, since an end of today would drop today's items.
 Mark each item **NEW** if its submission date is after `last_run` (the discovery delta); older
 items are context, not surfaced unless part of an escalating trend. (With pasted data, use the
 item dates the same way.)
 
-**Result cap.** `getFeedbackItems` returns at most about 30 items per call and has no paging. If a
-call comes back with 30 (or close to it), or reports more matches than it returned (for example
-"most recent 30 of N"), assume it was truncated: split the window into smaller date ranges (or one
-call per product area) and merge by item `id`. Because `endDate` is exclusive, make each
-sub-window's `endDate` the next sub-window's `startDate` (for example `<date A>` to `<date B>`, then
-`<date B>` to `<date C>`), so no day falls between two ranges. **Coverage check:** tally the merged items per
+**Result cap.** The feedback read returns a capped number of items per call (about 30 on the date
+in the hints) and has no paging. If a call comes back at or close to its cap, or reports more
+matches than it returned (for example "most recent 30 of N"), assume it was truncated: split the
+window into smaller date ranges (or one call per product area) and merge by item `id`. When the end
+date is exclusive, make each sub-window's end the next sub-window's start (for example `<date A>` to
+`<date B>`, then `<date B>` to `<date C>`), so no day falls between two ranges. **Coverage check:**
+tally the merged items per
 submission day and confirm the per-day counts across all sub-windows add up to the merged total
 and, when the tool reports one, to its total for the full window; a day with no items inside a busy
 window, or a merged total below the reported total, means a gap, so re-pull that day. Always record
@@ -240,7 +281,7 @@ and never present the id as a source name. The id still counts as the item's sou
 the distinct-source counting in Step 4.
 
 Always keep real visitor submissions and items one of your own employees entered by hand. Do this
-**before** clustering: the list that remains after this step is the only input to Steps 3 to 5. The topic and insight tools cannot be filtered by author and
+**before** clustering: the list that remains after this step is the only input to Steps 3 to 5. The theme-clustering and insight capabilities cannot be filtered by author and
 include system-ingested items, so never take counts, quotes, or themes from them directly.
 
 **Only the `-42` system user is ever set aside by author, never a human author.** The one other
@@ -259,7 +300,7 @@ the submitting account, for `account_count`, the recurring-account check in Step
 Step 5c, provenance account keys, and quote attributions. Resolve the customer's account by exact
 id: use it directly when the tool gives one; in Pendo Listen `onBehalfOf` is a visitor, so when it
 differs from the item's own account, read that visitor's account from their other feedback items
-(`getFeedbackItems` filtered by `visitorIds`) or from visitor metadata. If it can't be resolved by
+(the raw feedback read, filtered to that visitor) or from visitor metadata. If it can't be resolved by
 id, keep the item's own account and say so; never infer an account from an email domain or a name.
 When the field is empty or names someone in the submitting account itself, use the item's own
 `account`.
@@ -279,18 +320,19 @@ companion before a new idea is drafted (Step 5).
 > the composer merges on shared keys.
 
 ### 3. Cluster into themes and type them
-Cluster the **kept** items from Step 2 yourself, reading each item's text. `generateFeedbackTopics`
-(same filters) is an optional hint: it returns only `topicName`, `topicDescription`, and
-`vocInsightCount` (no quotes, sentiment, or item ids), and its counts include system-ingested items.
+Cluster the **kept** items from Step 2 yourself, reading each item's text. The capability *cluster
+feedback into themes* (same filters) is an optional hint: it returns only a theme name, a
+description, and a count of related insights (no quotes, sentiment, or item ids), and its counts
+include system-ingested items.
 Use its names and descriptions as candidate theme labels if they fit, then assign each kept item to
-a theme yourself. Take every quote from the raw item text (`getFeedbackItems`), attributed per Step 2,
+a theme yourself. Take every quote from the raw item text (the raw feedback read), attributed per Step 2,
 and derive each theme's sentiment from its items. Counts come from your own assignment, never from
-`vocInsightCount`. (With pasted data, cluster the items the same way.) For each
+the tool's count. (With pasted data, cluster the items the same way.) For each
 theme, also assign **one type** (**Bug / Feature Request / Pain Point / Praise / Other**) from its
 title and quotes. **Compute two evidence counts per theme, the number of feedback ITEMS and the
 number of DISTINCT ACCOUNTS, and carry them through (rendered "N similar items · M accounts").**
 Sort by volume, weighting recency (a theme that's mostly NEW this window ranks above an older steady
-one). `getFeedbackInsights` can inform the one-line cross-cutting summary, but it also draws on
+one). The capability *summarise feedback into insights* can inform the one-line cross-cutting summary, but it also draws on
 system-ingested items: ignore any insight that rests only on items set aside in Step 2, and never
 quote from it.
 
@@ -310,24 +352,27 @@ source. The recurrence escalation needs the account to recur across two or more 
 This changes only the escalation check; `item_count` and `account_count` are counted as before.
 
 ### 5. Match top themes to ideas, and LINK
-**Check existing links first.** Each item from `getFeedbackItems` carries `linkedIdeas`. Items
+**Check existing links first.** Each item from the raw feedback read carries `linkedIdeas`. If the
+items you read do not carry their linked ideas, read the links from the ideas side instead (each
+idea's linked feedback items). Items
 already linked to an idea are never linked again and never proposed as links; if most of a theme's
 items point at the same idea, treat that idea as the theme's match (it is context, not a new ✅).
 Only **unlinked** items are candidates for the linking below.
 
 **Read the full idea backlog first.** Before matching any theme, read every idea in the theme's
-product area. Read the ideas tool's schema first and use only the parameters it defines. If it has
+product area. Capability: *read backlog ideas, filtered by product area, status, date range, or
+search terms.* Read the ideas tool's schema first and use only the parameters it defines. If it has
 paging or cursor parameters, call until no further ideas come back. If it caps results with no
-paging (Pendo's `getIdeas` returns at most 30), read in filter slices: one call per status value
-the tool supports (`getIdeas` lists them as `availableStatuses`, passed as `statusNames`), then
-split any slice that hits the cap by date range (`startDate`/`endDate`), halving the range until
+paging (the ideas tool returned at most 30 on the date in the hints), read in filter slices: one call per status value
+the tool supports (take the values from the tool's own description or results), then
+split any slice that hits the cap by date range, halving the range until
 each slice is under the cap. Merge by idea `id`. The backlog counts as fully read only when the
 merged count equals the area's total, when the tool reports one; otherwise, when every slice came
 back under the cap. Check what the date filter actually filters on: if returned ideas were created
 outside the requested range, it is not slicing by creation date and can skip ideas, so rely on the
 count check. The cached `idea_index` counts only if it was built the same way and is current.
 Then match each theme locally against that full list, reading each idea's title and description
-against the theme's core ask. `getIdeas` similarity search does not reliably narrow results (it
+against the theme's core ask. The tool's similarity search does not reliably narrow results (it
 can return the most recent ideas in the area, none on topic), so treat its output as a hint only,
 never as proof that a match does or doesn't exist. An exact keyword-stem search can help surface
 candidates.
@@ -342,17 +387,23 @@ A match is **confident** only when all three hold: there is exactly one candidat
 names the theme's core ask (the thing customers are asking for or reporting, not just the same
 area), and no second candidate comes close. Anything else is not confident: treat it as multiple
 plausible ideas or no match below. When a theme has a **confident** single match, link the 2 to 3 most representative **unlinked**
-feedback items under that theme with `linkIdeaAndFeedback` (don't bulk-link every item). If every
+feedback items under that theme (capability: *link a feedback item to an idea*, a write; inputs that
+matter: the subscription, the idea, and the feedback item; if the tool links one item per call, make
+one call per item). Don't bulk-link every item. If every
 item under the theme is already linked, there is nothing to link. Otherwise, how the links are applied depends on `auto_link`:
 
 - If `feedback_idea.auto_link` is `true` (typical for scheduled runs feeding a daily digest), link
   without asking.
 - Otherwise (the default, and the usual case when run on its own), list the proposed links and ask
-  for one confirmation covering all of them before calling `linkIdeaAndFeedback`. Unconfirmed
+  for one confirmation covering all of them before making the links. Unconfirmed
   links go to 🟡 as `pick_idea` staged actions carrying the idea and feedback ids.
 
+If no connected tool can link, or the user has not agreed to writes, make no call: stage each
+proposed link as a 🟡 `pick_idea` with the idea's title and ID and the feedback items' IDs, so the
+user can make the links by hand, and say that nothing was written to Pendo (see "Writes").
+
 Log every applied link in the run output (idea id, feedback ids, theme) so it can be reverted with
-`unlinkIdeaFeedback`. Report applied links as **✅ Handled for you**, each linked, for example
+the unlink capability. Report applied links as **✅ Handled for you**, each linked, for example
 *"Linked 2 Timesheets items about locking approved weeks to the idea [Lock a timesheet once it's approved](idea_link)."*
 
 Fall back to a **🟡** when judgment is needed: **no** candidate idea in the full backlog (*"no
@@ -375,20 +426,23 @@ gets the short question instead, with the reason. Draft contents:
 - **Suggested product area**: the theme's area.
 
 Emit it as a `create_idea` staged action carrying the `draft`. Nothing is created until the user
-approves. On approval with Pendo MCP connected, call `createIdeaItem` with the draft (Pendo app and
-the suggested area), then `linkIdeaAndFeedback` the representative items, and treat the new idea
-exactly like a matched one for the ARR and hyperlink steps below. Without Pendo MCP, hand over the
-draft as text for the user to create by hand in their feedback tool. A theme under the threshold
+approves. On approval with a connected tool that can create ideas, use the capability *create a
+backlog idea* (a write; inputs that matter: the subscription, at least one application, a title and
+a description, and the suggested product area; read every field back to the user before
+submitting), then link the representative items, and treat the new idea
+exactly like a matched one for the ARR and hyperlink steps below. If no connected tool can create
+ideas, or the user has not agreed to writes, hand over the draft as text for the user to create by
+hand in their feedback tool, and say that nothing was written to Pendo. A theme under the threshold
 keeps the short "Create one?" question.
 
-When the user approves creating an idea from the short question, call `createIdeaItem` (Pendo app
-and the theme's product area), then `linkIdeaAndFeedback` the representative items, and treat the
+When the user approves creating an idea from the short question, create it the same way (the
+application and the theme's product area), then link the representative items, and treat the
 new idea the same way.
 
 **Autonomy boundary (do not blur this):** linking feedback to an *existing* idea may be automatic
 (when `auto_link` is on) and is reported as ✅; **creating a new idea is never automatic**. It is
-always a 🟡 the user approves first, and only after approval do you call `createIdeaItem`. Never
-narrate a creation as something the producer did on its own.
+always a 🟡 the user approves first, and only after approval do you create it.
+Never narrate a creation as something the producer did on its own.
 
 ### 5b. Connect the idea to its feature record: SUGGEST
 Only if a feature tracker is configured. A matched Listen idea should map to a **feature record**
@@ -412,10 +466,11 @@ is connected, skip this hop and name the gap.
 For each matched or newly created idea, attach its **associated ARR** so themes can be weighed by
 revenue, not just volume:
 
-- **Primary (only if available):** if `getIdeas` returns an idea-level ARR field, read it directly.
-  The current `getIdeas` response has no idea-level ARR, so expect the fallback below in practice.
-- **Fallback:** gather the idea's associated accounts (the `accountId`s on its votes plus each
-  linked feedback item's customer account, attributed per Step 2), then `listAccounts` (`select` = `feedback_idea.arr_field`),
+- **Primary (only if available):** if the ideas read returns an idea-level ARR field, read it directly.
+  The ideas tool had no idea-level ARR on the date in the hints, so expect the fallback below in practice.
+- **Fallback:** gather the idea's associated accounts (the account ids on its votes plus each
+  linked feedback item's customer account, attributed per Step 2), then use the capability *look up
+  accounts and read an account-metadata field* (the field is `feedback_idea.arr_field`),
   resolving each account **by its exact id**. Account names aren't unique; resolve by id and never
   fuzzy-match on name. Add up the resolved values, **leaving out accounts whose value is empty or zero**, and report
   `ARR resolved for N of M accounts`.
@@ -441,6 +496,10 @@ escalations: [ { theme, why, accounts, link } ]                                 
 set_aside_count: <# items set aside because another producer covers them (Step 2), or as noise>
 ```
 
+When nothing could be written to Pendo (see "Writes"), `handled` stays empty for those links, the
+proposed links and ideas go in `staged_actions` with their ids, and a final sentence of `insight`
+says nothing was written to Pendo.
+
 **Contract keys are stable and tool-neutral.** The field names above and the provenance key
 prefixes below are the interface a composer reads, so keep them exactly as written whatever the
 underlying tool: `feature_record` holds the matched feature record from whatever tracker you use,
@@ -449,7 +508,7 @@ underlying tool: `feature_record` holds the matched feature record from whatever
 
 **`provenance` (per theme/headline) is the composer's de-dup key**, the set of stable ids behind the
 theme: `idea:<id>` (from `maps_to_idea.id`), each contributing `feedback_item:<id>` (the
-Pendo MCP `getFeedbackItems` / `getIdeas` `id`s, up to the top few), and for each account **both**
+ids the Pendo connector returns for feedback items and ideas, up to the top few), and for each account **both**
 `account:analytics:<id>` and, when `crm_account_id_field` is set and the account carries a value,
 `account:crm:<crm account id>`. This is what lets a feedback theme correlate with other producers'
 CRM-keyed accounts. The composer merges any item sharing a non-account key with another producer's
@@ -491,15 +550,17 @@ Coverage: <items retrieved, date ranges, and whether any range hit the ~30-item 
 Idea backlog: <read N of M per area; "couldn't check the full idea backlog (read N of M)" when partial>
 ```
 
-Omit ✅ / 🟡 / 🔴 lines that are empty. One complete sentence per item. If
+Omit ✅ / 🟡 / 🔴 lines that are empty. One complete sentence per item. When nothing could be
+written to Pendo, the 🟡 line lists each proposed link (idea title and ID, feedback IDs) and each
+proposed idea for you to make by hand, and the digest says nothing was written to Pendo. If
 `feedback_idea.standalone_digest` is set, also post this digest to the configured channel on its
 own cadence, in addition to showing it in chat. When a composer is present, this digest is not
 rendered; the composer narrates the structured output instead.
 
 ## Scheduling (optional)
 
-The skill runs on demand. To run it automatically, register it with whatever scheduler your Claude
-environment provides (for example a daily or weekly scheduled task) with the prompt "Run
+The skill runs on demand. To run it automatically, register it with whatever scheduler your
+assistant provides (for example a daily or weekly scheduled task) with the prompt "Run
 feedback-idea-producer for my focus areas". Daily is the default cadence; weekly (for example
 Monday) also works. Scheduled runs are non-interactive: no mid-run prompts; links apply only when
 `auto_link` is true, and every other decision is staged as a 🟡 for the next time the user opens
@@ -507,10 +568,15 @@ the chat. Update `last_run` at the end of every run.
 
 ## Degrade gracefully
 
-- Pendo MCP not connected: use pasted or exported feedback (see Sources); if none, say so and stop.
+- Pendo connector not connected: use pasted or exported feedback (see Sources); if none, say so and stop.
   New-idea drafts are still written and handed over as text; nothing is created.
-- `linkIdeaAndFeedback` fails: surface the ids for manual linking.
-- `getFeedbackItems` hits its ~30-item cap even after splitting the window, or the coverage check
+- No connected tool can link feedback to ideas or create ideas, or the user has not agreed to
+  writes: list the proposed links and drafts for the user to make by hand, and say nothing was
+  written to Pendo; every read step still runs.
+- The link or create step fails: surface the ids for manual linking, and say nothing was written.
+- A call is rejected for its arguments: re-read that tool's schema, rebuild the arguments from it,
+  and retry once. If it fails again, report the error text and skip that section.
+- The feedback read hits its cap even after splitting the window, or the coverage check
   finds a gap it can't close: report what was retrieved against the reported total and say the
   coverage is partial.
 - The area's full idea backlog can't be read (filter slices don't add up to the total, an error, or a cap): propose
@@ -520,13 +586,35 @@ the chat. Update `last_run` at the end of every run.
   rather than guessing.
 - Running under a composer and nothing is available: emit nothing and let the composer name the gap.
 
+## Tool hints
+
+Names that matched each capability on the Pendo MCP server in **December 2026**. They may have changed
+since. Find the tool by its description and read its schema, as described in "How this skill names
+tools".
+
+| Capability | Tool name on that date | Things the schema said then |
+|---|---|---|
+| List subscriptions and applications | `listAllApplications` | Takes no subscription argument; returns every subscription with its apps |
+| List product areas | `listProductAreas` | Subscription required; optional fuzzy name search; returns id, name and description |
+| Read raw Listen feedback | `getFeedbackItems` | Subscription required; dates, product areas and visitors go inside a filters object; end date is exclusive; at most 30 items; no paging or row-limit argument; each item may carry `linkedIdeas` (idea IDs; if absent, ideas list their linked feedback items), `onBehalfOf`, `createdBy`, `account` and `source` |
+| Cluster feedback into themes | `generateFeedbackTopics` | Same filters object, but no assignee or label filter; returns theme name, description and a count of related insights. The exact names of those returned fields were not checked on that date |
+| Summarise feedback into insights | `getFeedbackInsights` | Same filters object, but no assignee or label filter; returns a summary, explanation and supporting quote |
+| Read backlog ideas | `getIdeas` | Subscription required; filters object takes product areas, a status-name filter, a date range, meaning-based and exact-match search terms, and idea IDs; at most 30 ideas; no paging or limit argument; each idea carries `linkedFeedbackItems` and its votes. Whether the tool reports a list of available statuses was not checked on that date |
+| Link a feedback item to an idea (write) | `linkIdeaAndFeedback` | Needs the subscription, the idea ID and one feedback item ID per call |
+| Unlink a feedback item from an idea (write, revert only) | `unlinkIdeaFeedback` | Same inputs as the link tool |
+| Create a backlog idea (write) | `createIdeaItem` | Needs the subscription, at least one application ID, a title (up to 200 characters) and a description (up to 10000); optional product area IDs; its description asks you to read every non-empty field back to the user before submitting; returns the new idea's ID and URL |
+| Look up accounts and read an account-metadata field | `listAccounts` | Subscription required; a field list picks the metadata to return; works either from a segment (default) or by search, which is fuzzy on name or ID; the schema has no exact-ID lookup, so check each returned account's ID against the one you want |
+
+Other capabilities in this skill use tools outside the Pendo connector: reading and writing the
+feature tracker uses whichever tracker is connected, and posting the digest uses whichever chat
+channel is connected.
+
 ## Connectors (all optional)
-- **Pendo MCP**: `listAllApplications`, `getFeedbackItems`, `generateFeedbackTopics`,
-  `getFeedbackInsights`, `getIdeas`, `linkIdeaAndFeedback`, `unlinkIdeaFeedback` (revert),
-  `createIdeaItem` (on approved create), `listAccounts` (ARR fallback).
-- **Feature tracker** (Notion, Jira, Airtable, or similar): read records and the
-  `idea_field`, and write the connection only on approval.
-- **Slack** (or another channel): only if `standalone_digest` posting is enabled.
+- **Pendo connector**: the capabilities in the Tool hints above. The link, create and unlink
+  capabilities are writes; the rest are reads.
+- **Feature tracker** (the team's own): read records and the `idea_field`, and write the connection
+  only on approval.
+- **Chat channel**: only if `standalone_digest` posting is enabled.
 
 ## Principles
 - **Producer first**: emit structured signal; a composer narrates it when present, and the skill

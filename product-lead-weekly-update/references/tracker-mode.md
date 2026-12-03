@@ -4,6 +4,8 @@ Load this when reading PM updates from a tracker, deriving the team from a
 tracker, or writing the rollup to a tracker. Markdown in chat with pasted
 PM updates needs none of this.
 
+Tool names: see "How this skill names tools" in `references/sources.md`.
+
 ## Rules for writing the rollup
 
 1. **Read before you write.** Fetch the destination's schema first. Map the
@@ -58,12 +60,12 @@ features for the owner values per area, then look up each owner.
 
 ## Notion tips
 
-- **Create a page:** `notion-create-pages` with
-  `parent: { data_source_id: "<id>" }`. Property values must be strings,
+- **Create a page:** create a page in a tracker database, with the
+  database as the parent. Property values must be strings,
   numbers, or null, so a relation is a JSON-stringified array of page URLs,
   for example
   `"Product Areas": "[\"https://www.notion.so/<area1>\", \"https://www.notion.so/<area2>\"]"`.
-  Don't repeat the title in `content`.
+  Don't repeat the title in the page body.
 - **Title with mentions:**
   `<mention-user url="user://<user id>"/> Update - <mention-date start="YYYY-MM-DD"/>`.
   If the user's ID isn't known, use the plain-text title.

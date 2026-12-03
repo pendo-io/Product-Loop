@@ -5,7 +5,7 @@ license: MIT. LICENSE has complete terms
 compatibility: Needs the Pendo MCP connector for data (it is the skill's data source). Optional - Pendo Listen (feedback sentiment), a surface that renders HTML artifacts (dashboard; otherwise an HTML file or text block), scheduled tasks (weekly re-pin), and Notion (snapshot mirror, only if asked). No other skills required.
 metadata:
   author: Pendo Product Operations
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # Launch Watch
@@ -64,6 +64,26 @@ Nothing here is hardcoded. Collect these once (from the connector's own context 
 If `subscriptionId` or `pendoHost` is missing, the dashboard still renders; it just leaves out the deep links.
 
 **No Pendo MCP connected?** Say so in one line and point the user to connecting it (the rest of this skill assumes it). Offer to continue from numbers they paste or export from Pendo instead (usage, guide metrics, feedback): run the same analysis and output on that data, label every figure as user-provided, mark what's missing as "no signal yet," and skip in-page refresh.
+
+## Tool names in this skill
+
+This skill names Pendo connector tools and their arguments exactly. It has to: the dashboard page
+re-pulls its numbers with the same calls, so the pin and a local snapshot only agree when both use
+the same tool, arguments and window (see "Numbers the pin shares with a local snapshot"). The names
+are the ones the Pendo MCP server used in December 2026, and connectors change.
+
+Before the first call of a run, read the current schema of each tool you are about to use.
+
+- **A name or argument has changed.** Use the tool whose description matches the signal and build
+  the arguments from its schema, for this run's pin. Say in the chat read which calls differed, and
+  tell the user that **Generate new snapshot** may fail for those sections, because the page still
+  makes the older call.
+- **No connected tool provides a signal.** Mark that section unavailable and name the missing
+  call, as the Honesty rules say. Never guess a tool name or an argument.
+- **Another connector offers a tool with a similar name.** Use the Pendo connector's.
+
+A page built without the template (see Output) makes no calls of its own, so a changed call there
+affects only this run's numbers.
 
 ## Step 1: Scope the launch (always ask, don't assume)
 
@@ -143,6 +163,8 @@ Pick the richest form the current surface supports, in this order:
 1. **Dashboard artifact.** If the surface can publish HTML artifacts that keep their own URL across sessions, build the dashboard there. It's a **pinned snapshot of record** that carries the FULL analysis (not a summary) and, where the surface allows the page to call connector tools, also supports an on-demand live refresh. It renders its **baked snapshot on open with no connector call**, so it can be shared with your team, including leadership who have no Pendo connector, and the numbers a viewer was shown never shift under them. It includes customer quotes, so check it before sharing it outside your team. How refreshing and re-pinning work is in **Sharing, refresh & archive** below.
 2. **Self-contained HTML file.** If the surface can't publish artifacts but you can write files, build the same dashboard as a static HTML file with this run's numbers baked in (no live re-pull) wrapped in a full page (`<!doctype html>`, `<meta charset="utf-8">`, the template inside `<body>`), and hand it over, noting it's a snapshot. In a static file the Generate button only shows a hint to re-run the skill, and the snapshot hint says to re-run the skill to update (a local file has no artifact toolbar or live link); exports still work.
 3. **Text block.** If HTML can't be rendered or written at all (a text-only context, or an unattended digest), use the compact text block below, which still carries every number and the read.
+
+**When the template can't be used.** The first two forms start from `references/dashboard-template.html`. If the surface can render or write HTML but can't use that template (it can't read the file, it blocks the template's scripts, or the page must load nothing from the web), build the page yourself instead of dropping to the text block. Follow "The page's structure" and "Styling" below, with inline styles and an inline SVG chart, and put this run's numbers straight into the page. That page is a dated snapshot only: it has no Generate button, no Export control and no history, so leave them out and label the page "Snapshot, as of <date>". Keep every section, every number's definition from Step 2, and the links back to Pendo when the host is known. Tell the user the page was built without the template and what it lacks.
 
 In the snapshot, a section that couldn't be checked carries `unavailable: "<which call, why>"` (adoption, funnel, friction) or `guidesUnavailable`, and `sentimentChecked: false` when Listen wasn't checked, so the page says so instead of hiding the panel or claiming there's no signal. A section that does not apply (adoption and friction with no page, feature or track event) sets `notInScope:"<why>"` instead, and the page says "Not in scope: <why>".
 
